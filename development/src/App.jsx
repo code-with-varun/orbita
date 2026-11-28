@@ -85,6 +85,37 @@ export default function App() {
     }
   }, [currentUser]);
 
+  // Handle Runit Account SSO Callback (?token=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ssoToken = params.get('token');
+    if (!ssoToken) return;
+
+    // Clean token from URL immediately
+    window.history.replaceState({}, document.title, '/');
+
+    fetch('/api/auth/sso', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: ssoToken })
+    })
+      .then((res) =>
+        res.json().then((data) => ({ ok: res.ok, data }))
+      )
+      .then(({ ok, data }) => {
+        if (ok && data.user) {
+          handleLoginSuccess(data.user);
+        } else {
+          setIsAuthModalOpen(true);
+          showToast(data?.error || 'Invalid or expired Runit Account token. Please try again.', 'error');
+        }
+      })
+      .catch(() => {
+        setIsAuthModalOpen(true);
+        showToast('Failed to verify Runit Account SSO token.', 'error');
+      });
+  }, []);
+
   const handleLogout = () => {
     setCurrentUser(null);
     localStorage.removeItem('orbita_user');

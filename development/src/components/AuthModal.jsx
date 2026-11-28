@@ -97,6 +97,14 @@ export default function AuthModal({ isOpen, initialIsRegister = false, onClose, 
       });
   };
 
+  const handleRunitSSO = () => {
+    const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const params = new URLSearchParams(window.location.search);
+    const accountBase = (isLocalDev && params.get('dev_account')) ? 'http://localhost:5173/' : 'https://runito.in/account/';
+    const redirectUri = `${window.location.origin}/sso-callback`;
+    window.location.href = `${accountBase}?redirect_uri=${encodeURIComponent(redirectUri)}`;
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -205,6 +213,49 @@ export default function AuthModal({ isOpen, initialIsRegister = false, onClose, 
             }}
           >
             {errorMsg}
+          </div>
+        )}
+
+        {authMode !== 'forgot' && (
+          <div style={{ marginBottom: '1.15rem' }}>
+            <button
+              type="button"
+              onClick={handleRunitSSO}
+              disabled={loading}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.65rem',
+                width: '100%',
+                padding: '0.7rem 1rem',
+                backgroundColor: '#ffffff',
+                color: '#1e293b',
+                border: '1.5px solid #cbd5e1',
+                borderRadius: 'var(--radius-sm)',
+                fontWeight: '600',
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
+                <rect width="32" height="32" rx="6" fill="#dc2626" />
+                <path d="M9 7H16C19.866 7 23 10.134 23 14C23 17.866 19.866 21 16 21H13V25H9V7Z" fill="white" />
+                <circle cx="16" cy="14" r="3" fill="#dc2626" />
+                <path d="M17 18L23 25H18L13 18H17Z" fill="white" />
+              </svg>
+              <span>{authMode === 'register' ? 'Sign up with Runit Account' : 'Continue with Runit Account'}</span>
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', margin: '1rem 0 0.25rem' }}>
+              <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+              <span style={{ padding: '0 0.75rem', fontSize: '0.72rem', fontWeight: '600', color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+                OR WITH EMAIL &amp; PASSWORD
+              </span>
+              <div style={{ flex: 1, height: '1px', background: 'var(--border-color)' }} />
+            </div>
           </div>
         )}
 

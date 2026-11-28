@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
 import mongoose from 'mongoose';
+import jwt from 'jsonwebtoken';
 import { fileURLToPath } from 'url';
 import {
   connectDb,
@@ -277,6 +278,65 @@ app.post('/api/auth/login', async (req, res) => {
 
     res.json({
       message: 'Login successful',
+      user: { id: user._id, name: user.name, email: user.email, role: user.role }
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Runit Account SSO Verification & Auto-Provisioning
+const RUNIT_SSO_SECRET = process.env.RUNIT_SSO_SECRET || 'runit_infotech_super_secret_jwt_key_2026_x89a';
+
+app.post('/api/auth/sso', async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: 'Runit Account SSO token is required' });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, RUNIT_SSO_SECRET, { algorithms: ['HS256'] });
+    } catch (verifyErr) {
+      return res.status(401).json({ error: 'Invalid or expired Runit Account token. Please try again.' });
+    }
+
+    if (!payload || !payload.email) {
+      return res.status(401).json({ error: 'Runit Account token missing email claim.' });
+    }
+
+    const cleanEmail = payload.email.toLowerCase().trim();
+    const displayName = (payload.name || cleanEmail.split('@')[0]).trim();
+
+    let user = await User.findOne({ email: cleanEmail });
+    if (!user) {
+      user = await User.create({
+        name: displayName,
+        email: cleanEmail,
+        password_hash: `runit_sso_${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        role: 'Member'
+      });
+
+      await AuditLog.create({
+        user_id: user._id.toString(),
+        user_email: user.email,
+        user_name: user.name,
+        action: 'SSO Account Provisioned',
+        details: `Auto-provisioned Orbita account via Runit SSO (${payload.sub || cleanEmail})`
+      });
+    } else {
+      await AuditLog.create({
+        user_id: user._id.toString(),
+        user_email: user.email,
+        user_name: user.name,
+        action: 'Runit SSO Sign-In',
+        details: `Signed in via Runit Account (${payload.sub || cleanEmail})`
+      });
+    }
+
+    res.json({
+      message: 'SSO login successful',
       user: { id: user._id, name: user.name, email: user.email, role: user.role }
     });
   } catch (err) {
